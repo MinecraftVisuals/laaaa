@@ -16,14 +16,27 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # No gradle wrapper is committed, so install the exact Gradle version Loom 1.14 expects.
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.2.0"
 
-      - run: gradle build --no-daemon
+      - name: Find the Gradle project folder
+        id: find
+        run: |
+          file=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$file" ]; then
+            echo "No settings.gradle found anywhere in the repository. Upload the project files." >&2
+            exit 1
+          fi
+          dir=$(dirname "$file")
+          echo "Gradle project is in: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: gradle build --no-daemon
+        working-directory: ${{ steps.find.outputs.dir }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: lightningdeath-jar
-          path: build/libs/*.jar
+          path: ${{ steps.find.outputs.dir }}/build/libs/*.jar
